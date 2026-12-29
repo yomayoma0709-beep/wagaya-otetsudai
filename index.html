@@ -1,3 +1,5 @@
+
+
 <!DOCTYPE html>
 
 <html lang="ja">
@@ -18,7 +20,7 @@ body {
 
   background: #fff8ed;
 
-  padding: 20px;
+  padding: 15px;
 
   text-align: center;
 
@@ -30,9 +32,9 @@ h1 { color: #e58b43; }
 
   background: white;
 
-  padding: 18px;
+  padding: 15px;
 
-  margin: 15px 0;
+  margin: 14px 0;
 
   border-radius: 15px;
 
@@ -42,27 +44,21 @@ button, select {
 
   padding: 12px;
 
-  margin: 6px;
+  margin: 5px;
 
   border-radius: 10px;
 
-  border: 1px solid #ddd;
-
-  font-size: 16px;
-
-}
-
-button {
-
-  background: #ffcf8b;
-
   border: none;
 
+  font-size: 15px;
+
 }
+
+button { background: #ffcf8b; }
 
 .money {
 
-  font-size: 25px;
+  font-size: 23px;
 
   color: #e58b43;
 
@@ -78,21 +74,21 @@ button {
 
 <h1>わがやのおてつだい</h1>
 
-<p>おてつだいをして、おこづかいをためよう。</p>
+<p>おてつだいをして、おこづかいをためよう！</p>
 
 <div class="card">
 
-<h2>だれがおてつだいした？</h2>
+<h3>だれがおてつだいした？</h3>
 
 <select id="name">
 
-<option>こども1</option>
+<option>1人目</option>
 
-<option>こども2</option>
+<option>2人目</option>
 
-<option>こども3</option>
+<option>3人目</option>
 
-<option>こども4</option>
+<option>4人目</option>
 
 </select>
 
@@ -100,19 +96,15 @@ button {
 
 <div class="card">
 
-<h2>おてつだいをえらぼう</h2>
+<h3>おてつだいをえらぼう</h3>
 
-<button onclick="add(10,'くつした')">くつした 10円</button>
-
-<button onclick="add(20,'タオル')">タオル 20円</button>
-
-<button onclick="add(30,'ほかのせんたくもの')">ほかのせんたくもの 30円</button>
+<div id="tasks"></div>
 
 </div>
 
 <div class="card">
 
-<h2>いまのおこづかい</h2>
+<h3>いまのおこづかい</h3>
 
 <div id="money"></div>
 
@@ -120,21 +112,93 @@ button {
 
 <script>
 
-let data = JSON.parse(localStorage.getItem("otetsudai")) || {};
+let data = JSON.parse(localStorage.getItem("otetsudai_v2")) || {};
+
+const tasks = [
+
+["げんかんのかたづけ",30],
+
+["くつならべ",10],
+
+["ふとんをしく・たたむ（冬）",30],
+
+["ふとんをしく・たたむ（夏）",20],
+
+["おふろをためる",10],
+
+["おふろそうじ",10],
+
+["トイレのゆか",10],
+
+["トイレのべんき",30],
+
+["そうじき",30],
+
+["そうじき",50],
+
+["モップ",30],
+
+["モップ",50],
+
+["しょっきをならべる",10],
+
+["しょっきをなおす",20],
+
+["しょっきをあらう",100],
+
+["しょっきをあらう",200],
+
+["タオルをたたむ・なおす",20],
+
+["くつしたをたたむ・なおす",10],
+
+["ほかのせんたくものをたたむ・なおす",30],
+
+["せんたくものをほす",10],
+
+["せんたくをまわす",10],
+
+["カーテンをあける",10],
+
+["カーテンをしめる",10],
+
+["ゴミだし",20],
+
+["おこめをたく",30],
+
+["せんめんだいそうじ",30],
+
+["がいとうをつける",10]
+
+];
 
 function add(price, task) {
 
-  let name = document.getElementById("name").value;
+  const name = document.getElementById("name").value;
 
   if (!data[name]) data[name] = 0;
 
   data[name] += price;
 
-  localStorage.setItem("otetsudai", JSON.stringify(data));
+  localStorage.setItem("otetsudai_v2", JSON.stringify(data));
 
-  alert(name + "さんに " + price + "円！");
+  alert(name + "さん +" + price + "円！");
 
   show();
+
+}
+
+function showTasks() {
+
+  let html = "";
+
+  tasks.forEach(t => {
+
+    html += `<button onclick="add(${t[1]},'${t[0]}')">${t[0]} ${t[1]}円</button>`;
+
+  });
+
+  document.getElementById("tasks").innerHTML = html;
 
 }
 
@@ -142,7 +206,7 @@ function show() {
 
   let html = "";
 
-  ["こども1","こども2","こども3","こども4"].forEach(name => {
+  ["1人目","2人目","3人目","4人目"].forEach(name => {
 
     html += "<p>" + name + "：<span class='money'>" +
 
@@ -153,6 +217,8 @@ function show() {
   document.getElementById("money").innerHTML = html;
 
 }
+
+showTasks();
 
 show();
 
