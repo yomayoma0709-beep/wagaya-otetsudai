@@ -127,6 +127,7 @@ function login() {
   const email = document.getElementById("email").value.trim();
   const password = document.getElementById("password").value;
   document.getElementById("message").textContent = "ログイン中…";
+
   auth.signInWithEmailAndPassword(email, password)
     .then(() => {
       document.getElementById("message").textContent = "";
