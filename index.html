@@ -1,13 +1,163 @@
 <!DOCTYPE html>
+
 <html lang="ja">
-  <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>わがやのおてつだい</title>
-    </head>
-  <body>
-    <h1>わがやのおてつだい</h1>
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>わがやのおてつだい</title>
+
+<style>
+
+body {
+
+  font-family: sans-serif;
+
+  background: #fff8ed;
+
+  padding: 20px;
+
+  text-align: center;
+
+}
+
+h1 { color: #e58b43; }
+
+.card {
+
+  background: white;
+
+  padding: 18px;
+
+  margin: 15px 0;
+
+  border-radius: 15px;
+
+}
+
+button, select {
+
+  padding: 12px;
+
+  margin: 6px;
+
+  border-radius: 10px;
+
+  border: 1px solid #ddd;
+
+  font-size: 16px;
+
+}
+
+button {
+
+  background: #ffcf8b;
+
+  border: none;
+
+}
+
+.money {
+
+  font-size: 25px;
+
+  color: #e58b43;
+
+  font-weight: bold;
+
+}
+
+</style>
+
+</head>
+
+<body>
+
 <h1>わがやのおてつだい</h1>
+
 <p>おてつだいをして、おこづかいをためよう。</p>
+
+<div class="card">
+
+<h2>だれがおてつだいした？</h2>
+
+<select id="name">
+
+<option>柚希</option>
+
+<option>晴輝</option>
+
+<option>美咲</option>
+
+<option>奈月</option>
+
+</select>
+
+</div>
+
+<div class="card">
+
+<h2>おてつだいをえらぼう</h2>
+
+<button onclick="add(10,'くつした')">くつした 10円</button>
+
+<button onclick="add(20,'タオル')">タオル 20円</button>
+
+<button onclick="add(30,'ほかのせんたくもの')">ほかのせんたくもの 30円</button>
+
+</div>
+
+<div class="card">
+
+<h2>いまのおこづかい</h2>
+
+<div id="money"></div>
+
+</div>
+
+<script>
+
+let data = JSON.parse(localStorage.getItem("otetsudai")) || {};
+
+function add(price, task) {
+
+  let name = document.getElementById("name").value;
+
+  if (!data[name]) data[name] = 0;
+
+  data[name] += price;
+
+  localStorage.setItem("otetsudai", JSON.stringify(data));
+
+  alert(name + "さんに " + price + "円！");
+
+  show();
+
+}
+
+function show() {
+
+  let html = "";
+
+  ["柚希","晴輝","美咲","奈月"].forEach(name => {
+
+    html += "<p>" + name + "：<span class='money'>" +
+
+    (data[name] || 0) + "円</span></p>";
+
+  });
+
+  document.getElementById("money").innerHTML = html;
+
+}
+
+show();
+
+</script>
+
 </body>
+
 </html>
