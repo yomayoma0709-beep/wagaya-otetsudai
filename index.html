@@ -40,7 +40,7 @@ h1 { color: #e58b43; }
 
 }
 
-button, select {
+button, input, select {
 
   padding: 12px;
 
@@ -76,43 +76,95 @@ button { background: #ffcf8b; }
 
 <p>おてつだいをして、おこづかいをためよう！</p>
 
+<div class="card" id="login">
+
+  <h3>ログイン</h3>
+
+  <input id="email" type="email" placeholder="メールアドレス">
+
+  <br>
+
+  <input id="password" type="password" placeholder="パスワード">
+
+  <br>
+
+  <button onclick="login()">ログイン</button>
+
+  <p id="message"></p>
+
+</div>
+
+<div id="app" style="display:none">
+
 <div class="card">
 
-<h3>だれがおてつだいした？</h3>
+  <button onclick="logout()">ログアウト</button>
 
-<select id="name">
+  <h3>だれがおてつだいした？</h3>
 
-<option>1人目</option>
+  <select id="name">
 
-<option>2人目</option>
+    <option>1人目</option>
 
-<option>3人目</option>
+    <option>2人目</option>
 
-<option>4人目</option>
+    <option>3人目</option>
 
-</select>
+    <option>4人目</option>
+
+  </select>
 
 </div>
 
 <div class="card">
 
-<h3>おてつだいをえらぼう</h3>
+  <h3>おてつだいをえらぼう</h3>
 
-<div id="tasks"></div>
+  <div id="tasks"></div>
 
 </div>
 
 <div class="card">
 
-<h3>いまのおこづかい</h3>
+  <h3>いまのおこづかい</h3>
 
-<div id="money"></div>
+  <div id="money">読みこみ中…</div>
 
 </div>
+
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
 <script>
 
-let data = JSON.parse(localStorage.getItem("otetsudai_v2")) || {};
+const firebaseConfig = {
+
+  apiKey: "AIzaSyDD-5-5gkqZmVB3RrSI_D_jHqydUduEvADOs",
+
+  authDomain: "wagaya-otetsudai.firebaseapp.com",
+
+  databaseURL: "https://wagaya-otetsudai-default-rtdb.asia-southeast1.firebasedatabase.app",
+
+  projectId: "wagaya-otetsudai",
+
+  storageBucket: "wagaya-otetsudai.firebasestorage.app",
+
+  messagingSenderId: "38546377871",
+
+  appId: "1:38546377871:web:6feff1ab05781fb062f4fa"
+
+};
+
+firebase.initializeApp(firebaseConfig);
+
+const auth = firebase.auth();
+
+const db = firebase.database();
 
 const tasks = [
 
@@ -132,21 +184,21 @@ const tasks = [
 
 ["トイレのべんき",30],
 
-["そうじき",30],
+["そうじき 30円",30],
 
-["そうじき",50],
+["そうじき 50円",50],
 
-["モップ",30],
+["モップ 30円",30],
 
-["モップ",50],
+["モップ 50円",50],
 
 ["しょっきをならべる",10],
 
 ["しょっきをなおす",20],
 
-["しょっきをあらう",100],
+["しょっきをあらう 100円",100],
 
-["しょっきをあらう",200],
+["しょっきをあらう 200円",200],
 
 ["タオルをたたむ・なおす",20],
 
@@ -172,19 +224,73 @@ const tasks = [
 
 ];
 
-function add(price, task) {
+function login() {
+
+  const email = document.getElementById("email").value;
+
+  const password = document.getElementById("password").value;
+
+  document.getElementById("message").textContent = "ログイン中…";
+
+  auth.signInWithEmailAndPassword(email, password)
+
+    .catch(error => {
+
+      document.getElementById("message").textContent =
+
+        "ログインできません。メールアドレスとパスワードを確認してね。";
+
+    });
+
+}
+
+function logout() {
+
+  auth.signOut();
+
+}
+
+auth.onAuthStateChanged(user => {
+
+  document.getElementById("login").style.display = user ? "none" : "block";
+
+  document.getElementById("app").style.display = user ? "block" : "none";
+
+  if (user) {
+
+    db.ref("family/balances").on("value", snapshot => {
+
+      show(snapshot.val() || {});
+
+    });
+
+    showTasks();
+
+  } else {
+
+    db.ref("family/balances").off();
+
+  }
+
+});
+
+function add(price) {
 
   const name = document.getElementById("name").value;
 
-  if (!data[name]) data[name] = 0;
+  db.ref("family/balances/" + name).transaction(current => {
 
-  data[name] += price;
+    return (current || 0) + price;
 
-  localStorage.setItem("otetsudai_v2", JSON.stringify(data));
+  }).then(() => {
 
-  alert(name + "さん +" + price + "円！");
+    alert(name + "さん +" + price + "円！");
 
-  show();
+  }).catch(() => {
+
+    alert("記録できなかったよ。もう一度ためしてね。");
+
+  });
 
 }
 
@@ -194,7 +300,7 @@ function showTasks() {
 
   tasks.forEach(t => {
 
-    html += `<button onclick="add(${t[1]},'${t[0]}')">${t[0]} ${t[1]}円</button>`;
+    html += `<button onclick="add(${t[1]})">${t[0]} ${t[1]}円</button>`;
 
   });
 
@@ -202,25 +308,21 @@ function showTasks() {
 
 }
 
-function show() {
+function show(data) {
 
   let html = "";
 
   ["1人目","2人目","3人目","4人目"].forEach(name => {
 
-    html += "<p>" + name + "：<span class='money'>" +
+    html += "<p>" + name + "：" +
 
-    (data[name] || 0) + "円</span></p>";
+      "<span class='money'>" + (data[name] || 0) + "円</span></p>";
 
   });
 
   document.getElementById("money").innerHTML = html;
 
 }
-
-showTasks();
-
-show();
 
 </script>
 
