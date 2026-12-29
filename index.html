@@ -1,331 +1,188 @@
 
-
 <!DOCTYPE html>
-
 <html lang="ja">
-
 <head>
-
 <meta charset="UTF-8">
-
 <meta name="viewport" content="width=device-width, initial-scale=1">
-
 <title>わがやのおてつだい</title>
-
 <style>
-
 body {
-
   font-family: sans-serif;
-
   background: #fff8ed;
-
   padding: 15px;
-
   text-align: center;
-
 }
-
 h1 { color: #e58b43; }
-
 .card {
-
   background: white;
-
   padding: 15px;
-
   margin: 14px 0;
-
   border-radius: 15px;
-
 }
-
 button, input, select {
-
   padding: 12px;
-
   margin: 5px;
-
   border-radius: 10px;
-
   border: none;
-
   font-size: 15px;
-
 }
-
 button { background: #ffcf8b; }
-
 .money {
-
   font-size: 23px;
-
   color: #e58b43;
-
   font-weight: bold;
-
 }
-
 </style>
-
 </head>
-
 <body>
 
 <h1>わがやのおてつだい</h1>
-
 <p>おてつだいをして、おこづかいをためよう！</p>
 
 <div class="card" id="login">
-
   <h3>ログイン</h3>
-
   <input id="email" type="email" placeholder="メールアドレス">
-
   <br>
-
   <input id="password" type="password" placeholder="パスワード">
-
   <br>
-
   <button onclick="login()">ログイン</button>
-
   <p id="message"></p>
-
 </div>
 
 <div id="app" style="display:none">
 
 <div class="card">
-
   <button onclick="logout()">ログアウト</button>
-
   <h3>だれがおてつだいした？</h3>
-
   <select id="name">
-
     <option>1人目</option>
-
     <option>2人目</option>
-
     <option>3人目</option>
-
     <option>4人目</option>
-
   </select>
-
 </div>
 
 <div class="card">
-
   <h3>おてつだいをえらぼう</h3>
-
   <div id="tasks"></div>
-
 </div>
 
 <div class="card">
-
   <h3>いまのおこづかい</h3>
-
   <div id="money">読みこみ中…</div>
-
 </div>
 
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
 <script>
-
 const firebaseConfig = {
-
   apiKey: "AIzaSyDD-5-5gkqZmVB3RrSI_D_jHqydUduEvADOs",
-
   authDomain: "wagaya-otetsudai.firebaseapp.com",
-
   databaseURL: "https://wagaya-otetsudai-default-rtdb.asia-southeast1.firebasedatabase.app",
-
   projectId: "wagaya-otetsudai",
-
   storageBucket: "wagaya-otetsudai.firebasestorage.app",
-
   messagingSenderId: "38546377871",
-
   appId: "1:38546377871:web:6feff1ab05781fb062f4fa"
-
 };
 
 firebase.initializeApp(firebaseConfig);
-
 const auth = firebase.auth();
-
 const db = firebase.database();
 
 const tasks = [
-
 ["げんかんのかたづけ",30],
-
 ["くつならべ",10],
-
 ["ふとんをしく・たたむ（冬）",30],
-
 ["ふとんをしく・たたむ（夏）",20],
-
 ["おふろをためる",10],
-
 ["おふろそうじ",10],
-
 ["トイレのゆか",10],
-
 ["トイレのべんき",30],
-
 ["そうじき 30円",30],
-
 ["そうじき 50円",50],
-
 ["モップ 30円",30],
-
 ["モップ 50円",50],
-
 ["しょっきをならべる",10],
-
 ["しょっきをなおす",20],
-
 ["しょっきをあらう 100円",100],
-
 ["しょっきをあらう 200円",200],
-
 ["タオルをたたむ・なおす",20],
-
 ["くつしたをたたむ・なおす",10],
-
 ["ほかのせんたくものをたたむ・なおす",30],
-
 ["せんたくものをほす",10],
-
 ["せんたくをまわす",10],
-
 ["カーテンをあける",10],
-
 ["カーテンをしめる",10],
-
 ["ゴミだし",20],
-
 ["おこめをたく",30],
-
 ["せんめんだいそうじ",30],
-
 ["がいとうをつける",10]
-
 ];
 
 function login() {
-
-  const email = document.getElementById("email").value;
-
+  const email = document.getElementById("email").value.trim();
   const password = document.getElementById("password").value;
-
   document.getElementById("message").textContent = "ログイン中…";
-
   auth.signInWithEmailAndPassword(email, password)
-
+    .then(() => {
+      document.getElementById("message").textContent = "";
+    })
     .catch(error => {
-
       document.getElementById("message").textContent =
-
-        "ログインできません。メールアドレスとパスワードを確認してね。";
-
+        "エラー：" + error.code;
     });
-
 }
 
 function logout() {
-
   auth.signOut();
-
 }
 
 auth.onAuthStateChanged(user => {
-
   document.getElementById("login").style.display = user ? "none" : "block";
-
   document.getElementById("app").style.display = user ? "block" : "none";
 
   if (user) {
-
     db.ref("family/balances").on("value", snapshot => {
-
       show(snapshot.val() || {});
-
     });
-
     showTasks();
-
   } else {
-
     db.ref("family/balances").off();
-
   }
-
 });
 
 function add(price) {
-
   const name = document.getElementById("name").value;
-
   db.ref("family/balances/" + name).transaction(current => {
-
     return (current || 0) + price;
-
   }).then(() => {
-
     alert(name + "さん +" + price + "円！");
-
   }).catch(() => {
-
     alert("記録できなかったよ。もう一度ためしてね。");
-
   });
-
 }
 
 function showTasks() {
-
   let html = "";
-
   tasks.forEach(t => {
-
     html += `<button onclick="add(${t[1]})">${t[0]} ${t[1]}円</button>`;
-
   });
-
   document.getElementById("tasks").innerHTML = html;
-
 }
 
 function show(data) {
-
   let html = "";
-
   ["1人目","2人目","3人目","4人目"].forEach(name => {
-
     html += "<p>" + name + "：" +
-
       "<span class='money'>" + (data[name] || 0) + "円</span></p>";
-
   });
-
   document.getElementById("money").innerHTML = html;
-
 }
-
 </script>
 
 </body>
-
 </html>
