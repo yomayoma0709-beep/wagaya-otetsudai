@@ -37,6 +37,7 @@ button {
 .record { border-bottom: 1px solid #eee; padding: 9px 0; }
 .hidden { display: none; }
 #uid { font-size: 11px; overflow-wrap: anywhere; }
+#error { color: #b00020; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -47,14 +48,15 @@ button {
 <section id="login" class="card">
 <h2>ログイン</h2>
 <p>お母さんのGoogleアカウントでログインしてね。</p>
-<button onclick="login()">Googleでログイン</button>
+<button id="loginButton" onclick="login()">Googleでログイン</button>
 <p id="loginStatus"></p>
+<p id="error"></p>
 </section>
 
 <section id="app" class="hidden">
 <div class="card">
 <p id="welcome"></p>
-<p id="status">データを確認しています。</p>
+<p id="status">確認しています。</p>
 <p>ログインID：</p>
 <p id="uid"></p>
 </div>
@@ -98,6 +100,7 @@ measurementId: "G-FJCE3M8TFD"
 };
 
 firebase.initializeApp(firebaseConfig);
+
 const auth = firebase.auth();
 const db = firebase.database();
 const provider = new firebase.auth.GoogleAuthProvider();
@@ -106,138 +109,165 @@ let selectedChild = "柚希";
 let records = [];
 
 function login() {
-auth.signInWithRedirect(provider).catch(error => {
-document.getElementById("loginStatus").textContent =
-"ログインできませんでした：" + error.message;
-});
+  const button = document.getElementById("loginButton");
+  const status = document.getElementById("loginStatus");
+  const error = document.getElementById("error");
+
+  button.disabled = true;
+  status.textContent = "Googleに接続しています。";
+  error.textContent = "";
+
+  auth.signInWithPopup(provider)
+    .then(result => {
+      status.textContent = "ログインできました！";
+      console.log("Google login success", result.user.uid);
+    })
+    .catch(err => {
+      button.disabled = false;
+      status.textContent = "ログインできませんでした。";
+      error.textContent =
+        "エラー：" + err.code + " / " + err.message;
+    });
 }
 
 auth.onAuthStateChanged(user => {
-if (!user) {
-document.getElementById("login").classList.remove("hidden");
-document.getElementById("app").classList.add("hidden");
-return;
-}
+  if (!user) {
+    document.getElementById("login").classList.remove("hidden");
+    document.getElementById("app").classList.add("hidden");
+    return;
+  }
 
-document.getElementById("login").classList.add("hidden");
-document.getElementById("app").classList.remove("hidden");
-document.getElementById("welcome").textContent =
-"こんにちは！ " + (user.displayName || "お母さん");
-document.getElementById("uid").textContent = user.uid;
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
 
-showChildren();
-showChores();
+  document.getElementById("welcome").textContent =
+    "こんにちは！ " + (user.displayName || "お母さん");
+  document.getElementById("uid").textContent = user.uid;
+  document.getElementById("status").textContent =
+    "Googleログインできたよ。";
 
-document.getElementById("status").textContent =
-"ログインできたよ。データ共有の設定を確認中です。";
+  showChildren();
+  showChores();
 
-db.ref("wagaya/records").on("value", snapshot => {
-records = [];
-snapshot.forEach(item => {
-records.push({ id: item.key, ...item.val() });
-});
-document.getElementById("status").textContent =
-"データを読み込みました。";
-showTotals();
-showHistory();
-}, error => {
-document.getElementById("status").textContent =
-"ログインできたよ。データの共有設定がまだ必要です。";
-});
+  db.ref("wagaya/records").on("value", snapshot => {
+    records = [];
+    snapshot.forEach(item => {
+      records.push({ id: item.key, ...item.val() });
+    });
+    document.getElementById("status").textContent =
+      "ログインできたよ。";
+    showTotals();
+    showHistory();
+  }, error => {
+    document.getElementById("status").textContent =
+      "ログイン成功！データ共有の設定がまだ必要です。";
+    showTotals();
+    showHistory();
+  });
 });
 
 function showChildren() {
-const names = ["柚希", "晴輝", "美咲", "奈月"];
-const area = document.getElementById("children");
-area.innerHTML = "";
-names.forEach(name => {
-const button = document.createElement("button");
-button.textContent = name;
-button.className = "child";
-button.onclick = () => {
-selectedChild = name;
-showChildren();
-};
-if (selectedChild === name) button.style.outline = "3px solid #a77";
-area.appendChild(button);
-});
+  const names = ["柚希", "晴輝", "美咲", "奈月"];
+  const area = document.getElementById("children");
+  area.innerHTML = "";
+
+  names.forEach(name => {
+    const button = document.createElement("button");
+    button.textContent = name;
+    button.className = "child";
+    button.onclick = () => {
+      selectedChild = name;
+      showChildren();
+    };
+    if (selectedChild === name) {
+      button.style.outline = "3px solid #a77";
+    }
+    area.appendChild(button);
+  });
 }
 
 function addChore(name, amount) {
-if (!auth.currentUser) return;
-db.ref("wagaya/records").push({
-child: selectedChild,
-chore: name,
-amount: amount,
-date: new Date().toISOString()
-}).then(() => {
-alert(selectedChild + "さんに " + amount + "円！");
-}).catch(() => {
-alert("まだデータの共有設定ができていないよ。");
-});
+  if (!auth.currentUser) return;
+
+  db.ref("wagaya/records").push({
+    child: selectedChild,
+    chore: name,
+    amount: amount,
+    date: new Date().toISOString()
+  }).then(() => {
+    alert(selectedChild + "さんに " + amount + "円！");
+  }).catch(error => {
+    alert("まだ記録できません。データ設定を確認します。");
+  });
 }
 
 function makeButton(label, amount) {
-const button = document.createElement("button");
-button.className = "chore";
-button.textContent = label + " " + amount + "円";
-button.onclick = () => addChore(label, amount);
-document.getElementById("chores").appendChild(button);
+  const button = document.createElement("button");
+  button.className = "chore";
+  button.textContent = label + " " + amount + "円";
+  button.onclick = () => addChore(label, amount);
+  document.getElementById("chores").appendChild(button);
 }
 
 function showChores() {
-const area = document.getElementById("chores");
-area.innerHTML = "";
-makeButton("玄関片付け", 30);
-makeButton("くつならべ", 10);
-makeButton("布団を敷く・たたむ（冬）", 30);
-makeButton("布団を敷く・たたむ（夏）", 20);
-makeButton("おふろためる", 10);
-makeButton("おふろそうじ", 10);
-makeButton("トイレ床", 10);
-makeButton("トイレ便器", 30);
-makeButton("洗濯物（くつ下）", 10);
-makeButton("洗濯物（タオル）", 20);
-makeButton("洗濯物（ほか）", 30);
-makeButton("食器", 100);
-makeButton("食器", 200);
+  const area = document.getElementById("chores");
+  area.innerHTML = "";
+
+  makeButton("玄関片付け", 30);
+  makeButton("くつならべ", 10);
+  makeButton("布団を敷く・たたむ（冬）", 30);
+  makeButton("布団を敷く・たたむ（夏）", 20);
+  makeButton("おふろためる", 10);
+  makeButton("おふろそうじ", 10);
+  makeButton("トイレ床", 10);
+  makeButton("トイレ便器", 30);
+  makeButton("洗濯物（くつ下）", 10);
+  makeButton("洗濯物（タオル）", 20);
+  makeButton("洗濯物（ほか）", 30);
+  makeButton("食器", 100);
+  makeButton("食器", 200);
 }
 
 function showTotals() {
-const now = new Date();
-const month = now.getFullYear() + "-" +
-String(now.getMonth() + 1).padStart(2, "0");
-const names = ["柚希", "晴輝", "美咲", "奈月"];
-const area = document.getElementById("totals");
-area.innerHTML = "";
-names.forEach(name => {
-const total = records
-.filter(r => r.child === name && r.date &&
-r.date.slice(0, 7) === month)
-.reduce((sum, r) => sum + Number(r.amount || 0), 0);
-const div = document.createElement("p");
-div.innerHTML = name + "：<span class='total'>" +
-total + "円</span>";
-area.appendChild(div);
-});
+  const now = new Date();
+  const month = now.getFullYear() + "-" +
+    String(now.getMonth() + 1).padStart(2, "0");
+
+  const names = ["柚希", "晴輝", "美咲", "奈月"];
+  const area = document.getElementById("totals");
+  area.innerHTML = "";
+
+  names.forEach(name => {
+    const total = records
+      .filter(r => r.child === name && r.date &&
+        r.date.slice(0, 7) === month)
+      .reduce((sum, r) => sum + Number(r.amount || 0), 0);
+
+    const div = document.createElement("p");
+    div.innerHTML = name + "：<span class='total'>" +
+      total + "円</span>";
+    area.appendChild(div);
+  });
 }
 
 function showHistory() {
-const area = document.getElementById("history");
-area.innerHTML = "";
-records.slice().reverse().forEach(record => {
-const div = document.createElement("div");
-div.className = "record";
-const date = record.date
-? new Date(record.date).toLocaleString("ja-JP")
-: "";
-div.textContent = date + "　" + record.child + "　" +
-record.chore + "　" + record.amount + "円";
-area.appendChild(div);
-});
-if (records.length === 0) {
-area.textContent = "まだきろくはないよ。";
-}
+  const area = document.getElementById("history");
+  area.innerHTML = "";
+
+  records.slice().reverse().forEach(record => {
+    const div = document.createElement("div");
+    div.className = "record";
+    const date = record.date
+      ? new Date(record.date).toLocaleString("ja-JP")
+      : "";
+    div.textContent = date + "　" + record.child + "　" +
+      record.chore + "　" + record.amount + "円";
+    area.appendChild(div);
+  });
+
+  if (records.length === 0) {
+    area.textContent = "まだきろくはないよ。";
+  }
 }
 </script>
 </body>
